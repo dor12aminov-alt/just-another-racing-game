@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
+         lives outside the space's routes and fails auth. -->
+    <link rel="icon" href="data:," />
+    <title>Just Another Racing Game</title>
+    
+  <script>
+/* Just Another Racing Game — web edition.
+   The game runs from this page. Room/save calls go to the game server
+   behind the scenes so friends share the same rooms as the desktop app. */
+(function(){
+  var SERVER="https://muse.ai/s/mrvts-mkvnyvt-rshty-xpxb6x0xt8axrxfxfb/I2supXN-RuENIA6T0XNeg8S1TC2lsn62nCsRVMdWiQo";
+  var orig=window.fetch.bind(window);
+  window.fetch=function(input,init){
+    try{
+      var url=typeof input==="string"?input:(input&&input.url)||"";
+      var abs=new URL(url,window.location.href);
+      var m=abs.pathname.match(/\/(actions|_viewer)(\/.*)?$/);
+      if(m&&abs.origin===window.location.origin){
+        var target=SERVER+"/"+m[1]+(m[2]||"")+abs.search;
+        init=Object.assign({},init||{},{mode:"cors",credentials:"omit"});
+        return orig(target,init);
+      }
+    }catch(e){}
+    return orig(input,init);
+  };
+})();
+</script>
+<link rel="stylesheet" crossorigin href="./assets/index-4hbdy4qn.css"><script type="module" crossorigin src="./assets/index-8j2jymrs.js"></script></head>
+  <body>
+    <div
+      data-generated-space-root=""
+    ></div>
+  </body>
+</html>
