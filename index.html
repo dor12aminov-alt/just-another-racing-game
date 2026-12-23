@@ -11,9 +11,13 @@
     
   <script>
 /* Just Another Racing Game — web edition.
-   The game runs from this page. Room/save calls go to the game server
-   behind the scenes so friends share the same rooms as the desktop app. */
+   The game runs from this page. Room/save calls go through the owner's
+   own proxy worker (when configured) because the game server requires
+   visitor cookies a cross-origin page cannot send; the worker primes
+   that session and returns a signed per-player session token kept in
+   localStorage. Without a worker, calls go direct (server may reject). */
 (function(){
+  var WORKER="https://jarg-proxy.dor12aminov.workers.dev"; /* set to https://<name>.<account>.workers.dev after deploy */
   var SERVER="https://muse.ai/s/mrvts-mkvnyvt-rshty-xpxb6x0xt8axrxfxfb/I2supXN-RuENIA6T0XNeg8S1TC2lsn62nCsRVMdWiQo";
   var orig=window.fetch.bind(window);
   window.fetch=function(input,init){
@@ -22,9 +26,20 @@
       var abs=new URL(url,window.location.href);
       var m=abs.pathname.match(/\/(actions|_viewer)(\/.*)?$/);
       if(m&&abs.origin===window.location.origin){
-        var target=SERVER+"/"+m[1]+(m[2]||"")+abs.search;
-        init=Object.assign({},init||{},{mode:"cors",credentials:"omit"});
-        return orig(target,init);
+        init=Object.assign({},init||{});
+        var headers=new Headers(init.headers||{});
+        if(WORKER){
+          var tok=null; try{tok=localStorage.getItem("jarg-session");}catch(e){}
+          if(tok)headers.set("x-jarg-session",tok);
+          init.headers=headers; init.mode="cors"; init.credentials="omit";
+          return orig(WORKER+"/"+m[1]+(m[2]||"")+abs.search,init).then(function(res){
+            try{var t=res.headers.get("x-jarg-session");
+              if(t)localStorage.setItem("jarg-session",t);}catch(e){}
+            return res;
+          });
+        }
+        init.mode="cors"; init.credentials="omit";
+        return orig(SERVER+"/"+m[1]+(m[2]||"")+abs.search,init);
       }
     }catch(e){}
     return orig(input,init);
