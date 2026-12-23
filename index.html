@@ -4,21 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="color-scheme" content="light dark" />
-    <!-- Empty inline icon: stops the browser fetching /favicon.ico, which
-         lives outside the space's routes and fails auth. -->
     <link rel="icon" href="data:," />
     <title>Just Another Racing Game</title>
-    
   <script>
 /* Just Another Racing Game — web edition.
-   The game runs from this page. Room/save calls go through the owner's
-   own proxy worker (when configured) because the game server requires
-   visitor cookies a cross-origin page cannot send; the worker primes
-   that session and returns a signed per-player session token kept in
-   localStorage. Without a worker, calls go direct (server may reject). */
+   Accounts, cloud saves and multiplayer rooms run on the game owner's
+   own free game server (Cloudflare Worker + Durable Object). The client
+   calls ./actions relative to this page; this bridge forwards those
+   calls to the game server, which allows this origin via CORS. */
 (function(){
-  var WORKER="https://jarg-proxy.dor12aminov.workers.dev"; /* set to https://<name>.<account>.workers.dev after deploy */
-  var SERVER="https://muse.ai/s/mrvts-mkvnyvt-rshty-xpxb6x0xt8axrxfxfb/I2supXN-RuENIA6T0XNeg8S1TC2lsn62nCsRVMdWiQo";
+  var SERVER="https://jarg-server.dor12aminov.workers.dev";
   var orig=window.fetch.bind(window);
   window.fetch=function(input,init){
     try{
@@ -27,17 +22,6 @@
       var m=abs.pathname.match(/\/(actions|_viewer)(\/.*)?$/);
       if(m&&abs.origin===window.location.origin){
         init=Object.assign({},init||{});
-        var headers=new Headers(init.headers||{});
-        if(WORKER){
-          var tok=null; try{tok=localStorage.getItem("jarg-session");}catch(e){}
-          if(tok)headers.set("x-jarg-session",tok);
-          init.headers=headers; init.mode="cors"; init.credentials="omit";
-          return orig(WORKER+"/"+m[1]+(m[2]||"")+abs.search,init).then(function(res){
-            try{var t=res.headers.get("x-jarg-session");
-              if(t)localStorage.setItem("jarg-session",t);}catch(e){}
-            return res;
-          });
-        }
         init.mode="cors"; init.credentials="omit";
         return orig(SERVER+"/"+m[1]+(m[2]||"")+abs.search,init);
       }
