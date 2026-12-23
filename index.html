@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="color-scheme" content="light dark" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <link rel="icon" href="data:," />
     <title>Just Another Racing Game</title>
   <script>
@@ -11,10 +14,25 @@
    Accounts, cloud saves and multiplayer rooms run on the game owner's
    own free game server (Cloudflare Worker + Durable Object). The client
    calls ./actions relative to this page; this bridge forwards those
-   calls to the game server, which allows this origin via CORS. */
+   calls to the game server, which allows this origin via CORS.
+   Bridge v3: retries transient network failures and warms the server
+   on load, so a cold/slow first connection is not shown as offline. */
 (function(){
   var SERVER="https://jarg-server.dor12aminov.workers.dev";
   var orig=window.fetch.bind(window);
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  async function forward(url,init){
+    var lastErr=null;
+    for(var attempt=0;attempt<3;attempt++){
+      try{
+        var res=await orig(url,init);
+        if(res.status<502||attempt===2) return res;
+        lastErr=new Error("server "+res.status);
+      }catch(e){ lastErr=e; }
+      await sleep(700*(attempt+1));
+    }
+    throw lastErr||new Error("network error");
+  }
   window.fetch=function(input,init){
     try{
       var url=typeof input==="string"?input:(input&&input.url)||"";
@@ -22,15 +40,17 @@
       var m=abs.pathname.match(/\/(actions|_viewer)(\/.*)?$/);
       if(m&&abs.origin===window.location.origin){
         init=Object.assign({},init||{});
-        init.mode="cors"; init.credentials="omit";
-        return orig(SERVER+"/"+m[1]+(m[2]||"")+abs.search,init);
+        init.mode="cors"; init.credentials="omit"; init.cache="no-store";
+        return forward(SERVER+"/"+m[1]+(m[2]||"")+abs.search,init);
       }
     }catch(e){}
     return orig(input,init);
   };
+  // Warm the game server (wakes the Durable Object) while the game loads.
+  try{ orig(SERVER+"/",{mode:"cors",credentials:"omit",cache:"no-store"}).catch(function(){}); }catch(e){}
 })();
 </script>
-<link rel="stylesheet" crossorigin href="./assets/index-f1zqsjmj.css"><script type="module" crossorigin src="./assets/index-g9vpk7t2.js"></script></head>
+<link rel="stylesheet" crossorigin href="./assets/index-f1zqsjmj.css?v=3"><script type="module" crossorigin src="./assets/index-g9vpk7t2.js?v=3"></script></head>
   <body>
     <div
       data-generated-space-root=""
